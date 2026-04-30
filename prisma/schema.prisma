@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  EDITOR
+  AUTHOR
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CommentStatus {
+  PENDING
+  FLAGGED
+  APPROVED
+  REJECTED
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  slug         String    @unique
+  role         Role      @default(AUTHOR)
+  bio          String?
+  profileImage String?
+  socialLinks  Json?
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  articles Article[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  description String?
+  parentId    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  parent   Category?  @relation("CategoryChildren", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryChildren")
+  articles Article[]
+
+  @@map("categories")
+}
+
+model Tag {
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  articles ArticleTag[]
+
+  @@map("tags")
+}
+
+model Article {
+  id            String        @id @default(cuid())
+  title         String
+  slug          String        @unique
+  content       String
+  excerpt       String?
+  status        ArticleStatus @default(DRAFT)
+  isBreaking    Boolean       @default(false)
+  featuredImage String?
+  sourceUrl     String?       @unique
+  publishedAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  authorId   String
+  categoryId String
+
+  author   User     @relation(fields: [authorId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+  tags     ArticleTag[]
+  comments Comment[]
+  media    Media[]
+
+  @@map("articles")
+}
+
+model ArticleTag {
+  articleId String
+  tagId     String
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tag     Tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+  @@map("article_tags")
+}
+
+model Comment {
+  id          String        @id @default(cuid())
+  displayName String
+  email       String
+  content     String
+  status      CommentStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model Advertisement {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  linkUrl     String?
+  position    String?
+  active      Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("advertisements")
+}
+
+model Obituary {
+  id          String   @id @default(cuid())
+  name        String
+  content     String
+  sourceUrl   String?
+  imageData   Bytes?
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("obituaries")
+}
+
+model Media {
+  id           String   @id @default(cuid())
+  filename     String
+  originalUrl  String?
+  thumbnailUrl String?
+  mediumUrl    String?
+  largeUrl     String?
+  mimeType     String
+  size         Int
+  imageData    Bytes?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  articleId String?
+  article   Article? @relation(fields: [articleId], references: [id], onDelete: SetNull)
+
+  @@map("media")
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+model VisitorSession {
+  id        String   @id @default(cuid())
+  sessionId String   @unique
+  ip        String
+  userAgent String
+  lastSeen  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@map("visitor_sessions")
+}
+
+model VisitorCount {
+  id        String   @id @default(cuid())
+  date      DateTime @unique
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("visitor_counts")
+}
+
+model VisitorTotal {
+  id        String   @id
+  total     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("visitor_totals")
+}
+
+model IngestionLog {
+  id        String   @id @default(cuid())
+  sourceUrl String
+  status    String
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@map("ingestion_logs")
+}
